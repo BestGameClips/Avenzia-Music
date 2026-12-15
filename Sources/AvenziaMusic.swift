@@ -38,6 +38,17 @@ struct Track: Codable, Identifiable, Hashable {
         commands.previousTrackCommand.addTarget { [weak self] _ in Task { @MainActor in self?.next(-1) }; return .success }
         timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in Task { @MainActor in guard let self else { return }; self.position = self.player?.currentTime ?? 0 } }
     }
+    func addRemoteDownload(_ track: RemoteTrack, audioURL: URL, coverURL: URL?) async throws {
+        guard !tracks.contains(where: { $0.file.hasPrefix(track.id + ".") }) else { return }
+        let ext = audioURL.pathExtension.isEmpty ? "audio" : audioURL.pathExtension
+        let name = track.id + "." + ext
+        let destination = root.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
+        try FileManager.default.moveItem(at: audioURL, to: destination)
+        var coverFile: String? = nil
+        if let coverURL, let (data, response) = try? await URLSession.shared.data(from: coverURL), (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data), let jpg = image.jpegData(compressionQuality: 0.85) { let name = track.id + ".jpg"; if (try? jpg.write(to: root.appendingPathComponent(name), options: .atomic)) != nil { coverFile = name } }
+        tracks.append(Track(title: track.title, artist: track.artist, file: name, album: track.album, coverFile: coverFile)); save()
+    }
     func save() { do { try JSONEncoder().encode(tracks).write(to: root.appendingPathComponent("library.json"), options: .atomic); UserDefaults.standard.set(try JSONEncoder().encode(playlists), forKey: "playlists") } catch { self.error = error.localizedDescription } }
     func importFiles(_ urls: [URL]) async {
         for url in urls {
@@ -111,7 +122,7 @@ struct RootView: View {
     var settings: some View {
         Form {
             Section("Stockage") { Text("Mode local · Hors connexion"); Button("Importer des fichiers") { importing = true } }
-            Section("Futur serveur") { TextField("https://music.example.com", text: $serverURL).textInputAutocapitalization(.never).keyboardType(.URL); Text("Connexion backend réservée à une prochaine version.").font(.caption) }
+            Section("Serveur Avenzia") { TextField("https://music.example.com", text: $serverURL).textInputAutocapitalization(.never).keyboardType(.URL); NavigationLink("Catalogue connecté") { ConnectedLibraryView(serverURL: serverURL).environmentObject(library) } }
             Section("Avenzia Music") { Text("Version " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")); UpdateView() }
         }.navigationTitle("Réglages")
     }
