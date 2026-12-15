@@ -1,0 +1,52 @@
+{
+  "_comment": "Avenzia Music Next.js",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-12-15T12:00:00+00:00",
+  "name": "Avenzia Music - Next.js",
+  "author": "bestgameclips3@gmail.com",
+  "description": "Install Avenzia Music web server from GitHub",
+  "features": null,
+  "docker_images": {
+    "Node.js 22": "ghcr.io/pterodactyl/yolks:nodejs_22"
+  },
+  "file_denylist": [],
+  "startup": "cd /home/container/server && npm run start -- --hostname 0.0.0.0 --port {{SERVER_PORT}}",
+  "config": {
+    "files": "{}",
+    "startup": "{\"done\":\"Ready in\"}",
+    "logs": "{}",
+    "stop": "^C"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/bash\nset -eu\napt-get update && apt-get install -y git ca-certificates\ncd /mnt/server\nif [ ! -d .git ]; then git clone https://github.com/BestGameClips/Avenzia-Music.git .; else git pull --ff-only; fi\ncd server\nnpm install\nnpm run build\n",
+      "container": "node:22-bookworm",
+      "entrypoint": "bash"
+    }
+  },
+  "variables": [
+    {
+      "name": "Admin token",
+      "description": "Generate a long random secret; required for admin access.",
+      "env_variable": "ADMIN_TOKEN",
+      "default_value": "",
+      "user_viewable": true,
+      "user_editable": true,
+      "rules": "required|string|min:32|max:128",
+      "field_type": "text"
+    },
+    {
+      "name": "Data directory",
+      "description": "Persistent audio and metadata",
+      "env_variable": "DATA_DIR",
+      "default_value": "/home/container/music-data",
+      "user_viewable": true,
+      "user_editable": false,
+      "rules": "required|string",
+      "field_type": "text"
+    }
+  ]
+}
